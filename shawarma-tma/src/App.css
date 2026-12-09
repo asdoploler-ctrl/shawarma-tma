@@ -1,0 +1,23 @@
+.app {
+  min-height: 100vh;
+  padding: 24px 16px 100px;
+}
+
+.main-action-button {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+
+  width: calc(100% - 32px);
+  max-width: 480px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+
+  background: var(--accent);
+  color: var(--tg-theme-button-text-color, #ffffff);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

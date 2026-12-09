@@ -1,4 +1,29 @@
-import { tg } from './telegram';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App';
+import { inTelegram, tg } from './telegram';
+import './index.css';
 
-tg.ready()
-tg.expand()
+async function start() {
+  if (import.meta.env.DEV && !inTelegram) {
+    const { setupMock } = await import('./dev/mock');
+    setupMock();
+  }
+
+  tg.ready();
+  tg.expand();
+
+  const root = document.getElementById('root');
+
+  if (!root) {
+    throw new Error('Не найден элемент #root в index.html');
+  }
+
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+
+start();
