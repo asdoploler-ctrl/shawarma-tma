@@ -1,0 +1,8 @@
+:root {
+  --bg: var(--tg-theme-bg-color, #ffffff);
+  --text: var(--tg-theme-text-color, #111111);
+  --hint: var(--tg-theme-hint-color, #8a8a8e);
+  --accent: var(--tg-theme-button-color, #2481cc);
+  --card: var(--tg-theme-secondary-bg-color, #f2f2f7);
+}
+body { background: var(--bg); color: var(--text); }
