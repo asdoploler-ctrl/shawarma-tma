@@ -3,6 +3,24 @@
   padding: 24px 16px 100px;
 }
 
+.app-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.app-tabs button {
+  border: 1px solid var(--tg-theme-hint-color, #aaa);
+  border-radius: 10px;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--tg-theme-text-color, inherit);
+  font: inherit;
+  cursor: pointer;
+}
+
+.auth-error { color: #b91c1c; }
+
 .main-action-button {
   position: fixed;
   left: 50%;
