@@ -25,7 +25,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items]);
 
   const add = useCallback((itemId: number) => {
-    setItems((current) => ({ ...current, [itemId]: (current[itemId] ?? 0) + 1 }));
+    setItems((current) => {
+      if ((current[itemId] ?? 0) >= 50) return current;
+      return { ...current, [itemId]: (current[itemId] ?? 0) + 1 };
+    });
     if (inTelegram) tg.HapticFeedback.impactOccurred('light');
   }, []);
 
