@@ -1,4 +1,4 @@
-import { authenticate, HttpError, requireAdmin } from '../../server/auth.js';
+import { authenticate, HttpError } from '../../server/auth.js';
 import { sql } from '../../server/db.js';
 import { json, positiveId, readJson, withErrors } from '../../server/http.js';
 

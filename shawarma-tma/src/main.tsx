@@ -8,6 +8,8 @@ async function start() {
   if (import.meta.env.DEV && !inTelegram) {
     const { setupMock } = await import('./dev/mock');
     setupMock();
+    const theme = new URLSearchParams(window.location.search).get('theme');
+    if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
   }
 
   tg.ready();

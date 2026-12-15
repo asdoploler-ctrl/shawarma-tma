@@ -5,4 +5,21 @@
   --accent: var(--tg-theme-button-color, #2481cc);
   --card: var(--tg-theme-secondary-bg-color, #f2f2f7);
 }
-body { background: var(--bg); color: var(--text); }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15171a;
+  --text: #f1f3f5;
+  --hint: #a2a9b3;
+  --accent: #e87a35;
+  --card: #23262b;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --text: #111111;
+  --hint: #707782;
+  --accent: #2481cc;
+  --card: #f2f2f7;
+}
+html { background: var(--bg); }
+body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
