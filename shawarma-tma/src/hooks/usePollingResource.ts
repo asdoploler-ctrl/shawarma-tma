@@ -15,8 +15,12 @@ export function usePollingResource<T>(
 ) {
   const [state, setState] = useState<ResourceState<T>>({ key: '', data: null, error: '', loaded: false });
   const [retryVersion, setRetryVersion] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const lastData = useRef<{ key: string; data: T } | null>(null);
-  const reload = useCallback(() => setRetryVersion((version) => version + 1), []);
+  const reload = useCallback(() => {
+    setRefreshing(true);
+    setRetryVersion((version) => version + 1);
+  }, []);
   const isCurrent = state.key === key;
 
   useEffect(() => {
@@ -71,6 +75,7 @@ export function usePollingResource<T>(
         if (active && currentRequest === requestVersion) {
           requestRunning = false;
           controller = undefined;
+          setRefreshing(false);
         }
       }
     }
@@ -107,6 +112,7 @@ export function usePollingResource<T>(
     data: isCurrent ? state.data : null,
     error: isCurrent ? state.error : '',
     loading: !isCurrent || !state.loaded,
+    refreshing,
     reload,
   };
 }

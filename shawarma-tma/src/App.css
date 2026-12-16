@@ -6,6 +6,16 @@
   padding: 16px 16px calc(112px + env(safe-area-inset-bottom));
 }
 
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button, .app-tabs a, .dish-card, .cart-line, .order-list-card, .admin-order {
+  transition: transform 160ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+button:not(:disabled):active { transform: scale(.97); }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .app-tabs {
   display: flex;
   gap: 8px;
@@ -44,7 +54,9 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
   overflow: hidden;
   border-radius: 14px;
   background: var(--card);
+  animation: content-enter 260ms both;
 }
+.dish-card:active, .order-list-card:active { transform: scale(.99); }
 
 .dish-card-link { display: block; min-width: 0; color: inherit; text-decoration: none; }
 .dish-card-copy { min-width: 0; padding: 10px 12px 42px; }
@@ -163,6 +175,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .admin-chips button.selected { background: var(--accent); color: var(--tg-theme-button-text-color, #fff); }
 .admin-order-list, .admin-entity-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .admin-order, .admin-create, .admin-entity-list > li { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--card); }
+.admin-order, .order-list-card { animation: content-enter 240ms both; }
 .admin-order p { margin: 0; overflow-wrap: anywhere; }
 .admin-order header { display: flex; justify-content: space-between; gap: 12px; }
 .admin-order time { color: var(--hint); font-size: .8rem; text-align: right; }
@@ -214,11 +227,27 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--accent) 24%, transparent);
+  transition: transform 150ms cubic-bezier(.2,.75,.25,1), opacity 150ms ease, box-shadow 180ms ease;
 }
+.main-button:not(:disabled):active { transform: translateX(-50%) scale(.975); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 20%, transparent); }
+.main-button:disabled { opacity: .62; }
 
 .screen-state, .empty-state { padding: 20px 0; color: var(--hint); }
 .screen-state[role="alert"] { color: var(--text); }
 .screen-state .secondary-button { margin-top: 8px; }
+.screen-state-loading { display: flex; align-items: center; gap: 11px; min-height: 78px; animation: content-enter 220ms ease-out both; }
+.loading-spinner { display: inline-block; flex: none; width: 24px; height: 24px; border: 2.5px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: spinner-rotate 700ms linear infinite; }
+.loading-spinner-small { width: 18px; height: 18px; border-width: 2px; border-color: color-mix(in srgb, currentColor 32%, transparent); border-top-color: currentColor; }
+.resource-refresh-error .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.resource-refresh-error .loading-spinner-small { color: var(--accent); }
+
+@keyframes spinner-rotate { to { transform: rotate(360deg); } }
+@keyframes content-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 380px) {
   .app-shell { padding-right: 12px; padding-left: 12px; }
@@ -229,4 +258,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .cart-line { gap: 8px; padding: 10px; }
   .phone-row { align-items: stretch; flex-direction: column; }
   .contact-button { align-self: flex-start; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dish-card:hover, .order-list-card:hover, .admin-order:hover { transform: translateY(-2px); }
+  button:not(:disabled):hover { filter: brightness(1.04); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

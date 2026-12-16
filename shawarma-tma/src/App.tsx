@@ -5,12 +5,12 @@ import { useCart, useCartTotal } from './cart/CartContext';
 import { CartProvider } from './cart/CartProvider';
 import { ImageWithPlaceholder } from './components/ImageWithPlaceholder';
 import { MainButton } from './components/MainButton';
-import { ErrorState, LoadingState } from './components/ScreenStates';
+import { ErrorState, LoadingSpinner, LoadingState } from './components/ScreenStates';
 import { useBackButton } from './components/useBackButton';
 import { usePollingResource } from './hooks/usePollingResource';
 import { useMenu } from './menu/MenuContext';
 import { MenuProvider } from './menu/MenuProvider';
-import { inTelegram, tg } from './telegram';
+import { hapticImpact, hapticNotification, hapticSelection, inTelegram, tg } from './telegram';
 import type { Category, MenuData, MenuItem } from './types';
 import './App.css';
 
@@ -29,7 +29,7 @@ function DishCard({ item }: { item: MenuItem }) {
   const { items, add } = useCart();
   return (
     <article className={`dish-card${item.isAvailable ? '' : ' unavailable'}`}>
-      <Link className="dish-card-link" to={`/item/${item.id}`} aria-label={`Открыть блюдо ${item.name}`}>
+      <Link className="dish-card-link" to={`/item/${item.id}`} aria-label={`Открыть блюдо ${item.name}`} onClick={hapticSelection}>
         <ImageWithPlaceholder src={item.photoUrl} alt={item.name} />
         <div className="dish-card-copy">
           <h3>{item.name}</h3>
@@ -71,7 +71,7 @@ function ItemScreen() {
   const { items: cart, add } = useCart();
   const item = menu?.items.find((entry) => entry.id === Number(id));
   if (!menu) return <MenuLoadingOrError />;
-  if (!item) return <section><h1>Блюдо не найдено</h1><Link to="/">Вернуться в меню</Link></section>;
+  if (!item) return <section><h1>Блюдо не найдено</h1><Link to="/" onClick={hapticSelection}>Вернуться в меню</Link></section>;
   return (
     <article className={`item-detail${item.isAvailable ? '' : ' unavailable'}`}>
       <ImageWithPlaceholder src={item.photoUrl} alt={item.name} />
@@ -145,6 +145,7 @@ function CartScreen() {
 
   async function submitOrder() {
     if (sending.current) return;
+    hapticImpact();
     const nextErrors = validateForm();
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
@@ -164,9 +165,10 @@ function CartScreen() {
         }),
       });
       clear();
-      if (inTelegram) tg.HapticFeedback.notificationOccurred('success');
+      hapticNotification('success');
       navigate(`/orders/${result.order.id}`, { replace: true });
     } catch (reason) {
+      hapticNotification('error');
       const message = reason instanceof Error ? reason.message : 'Не удалось оформить заказ.';
       if (inTelegram) tg.showAlert(message);
       else window.alert(message);
@@ -188,7 +190,7 @@ function CartScreen() {
           <ul className="cart-list">
             {lines.map(({ item, qty }) => (
               <li className="cart-line" key={item.id}>
-                <Link to={`/item/${item.id}`}><span>{item.name}</span><small>{formatPrice(item.price)} за шт.</small></Link>
+                <Link to={`/item/${item.id}`} onClick={hapticSelection}><span>{item.name}</span><small>{formatPrice(item.price)} за шт.</small></Link>
                 <div className="quantity-control">
                   <button type="button" aria-label={`Уменьшить ${item.name}`} onClick={() => removeOne(item.id)}>−</button>
                   <span>{qty}</span>
@@ -203,11 +205,11 @@ function CartScreen() {
             <fieldset>
               <legend>Способ получения</legend>
               <label className="choice-label">
-                <input type="radio" name="deliveryType" value="pickup" checked={deliveryType === 'pickup'} onChange={() => { setDeliveryType('pickup'); setAddress(''); setFieldErrors((current) => ({ ...current, address: '' })); }} />
+                <input type="radio" name="deliveryType" value="pickup" checked={deliveryType === 'pickup'} onChange={() => { hapticSelection(); setDeliveryType('pickup'); setAddress(''); setFieldErrors((current) => ({ ...current, address: '' })); }} />
                 Самовывоз
               </label>
               <label className="choice-label">
-                <input type="radio" name="deliveryType" value="delivery" checked={deliveryType === 'delivery'} onChange={() => setDeliveryType('delivery')} />
+                <input type="radio" name="deliveryType" value="delivery" checked={deliveryType === 'delivery'} onChange={() => { hapticSelection(); setDeliveryType('delivery'); }} />
                 Доставка
               </label>
             </fieldset>
@@ -222,7 +224,7 @@ function CartScreen() {
               <span>Телефон</span>
               <div className="phone-row">
                 <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} onFocus={(event) => keepFocusedFieldVisible(event.currentTarget)} />
-                {inTelegram && tg.isVersionAtLeast('6.9') && <button className="secondary-button contact-button" type="button" onClick={askPhone}>Из Telegram</button>}
+                {inTelegram && tg.isVersionAtLeast('6.9') && <button className="secondary-button contact-button" type="button" onClick={() => { hapticSelection(); askPhone(); }}>Из Telegram</button>}
               </div>
               {fieldErrors.phone && <small className="field-error">{fieldErrors.phone}</small>}
             </label>
@@ -235,7 +237,7 @@ function CartScreen() {
           </form>
         </>
       )}
-      <MainButton text={`Оформить заказ · ${formatPrice(total)}`} onClick={() => void submitOrder()} disabled={!lines.length} loading={submitting} />
+      <MainButton text={`Оформить заказ · ${formatPrice(total)}`} loadingText="Оформляем заказ…" onClick={() => void submitOrder()} disabled={!lines.length} loading={submitting} />
     </section>
   );
 }
@@ -270,11 +272,13 @@ function orderStatusLabel(order: Pick<OrderDetails, 'status' | 'deliveryType'>) 
   return { label: order.status, className: 'status-unknown' };
 }
 
-function ResourceRefreshError({ message, onRetry }: { message: string; onRetry: () => void }) {
+function ResourceRefreshError({ message, onRetry, refreshing = false }: { message: string; onRetry: () => void; refreshing?: boolean }) {
   return (
     <div className="resource-refresh-error" role="status">
       <span>Не удалось обновить данные: {message}</span>
-      <button className="secondary-button" type="button" onClick={onRetry}>Повторить</button>
+      <button className="secondary-button" type="button" onClick={() => { hapticSelection(); onRetry(); }} disabled={refreshing} aria-busy={refreshing}>
+        {refreshing && <LoadingSpinner small />}{refreshing ? 'Обновляем…' : 'Повторить'}
+      </button>
     </div>
   );
 }
@@ -282,7 +286,7 @@ function ResourceRefreshError({ message, onRetry }: { message: string; onRetry: 
 function OrdersScreen() {
   const loadOrders = useCallback((signal: AbortSignal) =>
     api<{ orders: OrderDetails[] }>('/api/orders', { signal }).then((response) => response.orders), []);
-  const { data: orders, loading, error, reload } = usePollingResource('my-orders', loadOrders);
+  const { data: orders, loading, error, reload, refreshing } = usePollingResource('my-orders', loadOrders);
 
   if (loading) return <LoadingState text="Загружаем ваши заказы…" />;
   if (!orders) return <ErrorState message={error || 'Не удалось загрузить заказы'} onRetry={reload} />;
@@ -290,14 +294,14 @@ function OrdersScreen() {
   return (
     <section>
       <h1>Мои заказы</h1>
-      {error && <ResourceRefreshError message={error} onRetry={reload} />}
+      {error && <ResourceRefreshError message={error} onRetry={reload} refreshing={refreshing} />}
       {!orders.length ? <p className="empty-state">Заказов пока нет.</p> : (
         <ul className="orders-list">
           {orders.map((order) => {
             const status = orderStatusLabel(order);
             return (
               <li key={order.id}>
-                <Link to={`/orders/${order.id}`} className="order-list-card">
+                <Link to={`/orders/${order.id}`} className="order-list-card" onClick={hapticSelection}>
                   <span className="order-list-heading">Заказ №{order.id}<time>{new Date(order.createdAt).toLocaleString('ru-RU')}</time></span>
                   <span className={`order-status-badge ${status.className}`}>{status.label}</span>
                   <span>{order.deliveryType === 'pickup' ? 'Самовывоз' : 'Доставка'}</span>
@@ -317,7 +321,7 @@ function OrderScreen() {
   const { id = '' } = useParams();
   const loadOrder = useCallback((signal: AbortSignal) =>
     api<{ order: OrderDetails }>(`/api/orders/${encodeURIComponent(id)}`, { signal }).then((response) => response.order), [id]);
-  const { data: order, loading, error, reload } = usePollingResource(`order:${id}`, loadOrder, 5000, isTerminalOrder);
+  const { data: order, loading, error, reload, refreshing } = usePollingResource(`order:${id}`, loadOrder, 5000, isTerminalOrder);
 
   if (loading) return <LoadingState text="Загружаем заказ…" />;
   if (!order) return <ErrorState message={error || 'Заказ не найден'} onRetry={reload} />;
@@ -325,7 +329,7 @@ function OrderScreen() {
   return (
     <section className="order-page">
       <h1>Заказ №{order.id}</h1>
-      {error && <ResourceRefreshError message={error} onRetry={reload} />}
+      {error && <ResourceRefreshError message={error} onRetry={reload} refreshing={refreshing} />}
       <p className={`order-status-badge ${status.className}`}>{status.label}</p>
       <ul className="order-items">
         {order.items.map((item) => <li key={item.itemId}><span>{item.name} × {item.qty}</span><strong>{formatPrice(item.price * item.qty)}</strong></li>)}
@@ -348,24 +352,29 @@ const ORDER_STEPS: Record<string, { next: string; label: string }> = {
 function OperatorOrdersScreen() {
   useBackButton(false);
   const [filter, setFilter] = useState('active');
+  const [pendingOrderId, setPendingOrderId] = useState<number | null>(null);
   const load = useCallback((signal: AbortSignal) => api<{ orders: OrderDetails[] }>(`/api/orders?scope=all&status=${filter}`, { signal }).then((r) => r.orders), [filter]);
-  const { data, loading, error, reload } = usePollingResource(`operator-orders:${filter}`, load, 7000);
+  const { data, loading, error, reload, refreshing } = usePollingResource(`operator-orders:${filter}`, load, 7000);
   const update = async (id: number, status: string) => {
-    try { await api(`/api/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); reload(); }
-    catch (reason) { window.alert(reason instanceof Error ? reason.message : 'Не удалось изменить заказ'); }
+    if (pendingOrderId !== null) return;
+    hapticImpact();
+    setPendingOrderId(id);
+    try { await api(`/api/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); hapticNotification('success'); reload(); }
+    catch (reason) { hapticNotification('error'); window.alert(reason instanceof Error ? reason.message : 'Не удалось изменить заказ'); }
+    finally { setPendingOrderId(null); }
   };
   if (loading) return <LoadingState text="Загружаем заказы…" />;
   if (!data) return <ErrorState message={error || 'Не удалось загрузить заказы'} onRetry={reload} />;
   const filters = [['active', 'Активные'], ['new', 'Новые'], ['accepted', 'Принятые'], ['cooking', 'Готовятся'], ['delivering', 'В пути'], ['done', 'Доставленные'], ['cancelled', 'Отменённые']];
-  return <section><h1>Заказы</h1><div className="admin-chips">{filters.map(([value, label]) => <button key={value} type="button" className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{label}</button>)}</div>
-    {error && <ResourceRefreshError message={error} onRetry={reload} />}
+  return <section><h1>Заказы</h1><div className="admin-chips">{filters.map(([value, label]) => <button key={value} type="button" className={filter === value ? 'selected' : ''} onClick={() => { hapticSelection(); setFilter(value); }}>{label}</button>)}</div>
+    {error && <ResourceRefreshError message={error} onRetry={reload} refreshing={refreshing} />}
     {!data.length ? <p className="empty-state">Заказов нет.</p> : <ul className="admin-order-list">{data.map((order) => <li className="admin-order" key={order.id}>
       <header><strong>Заказ №{order.id}</strong><time>{new Date(order.createdAt).toLocaleString('ru-RU')}</time></header>
       <p>{order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')}</p><p><strong>{formatPrice(order.total)}</strong> · {order.customerName || 'Клиент'}</p>
       <p><a href={`tel:${order.phone}`}>{order.phone}</a></p><p>{order.deliveryType === 'pickup' ? 'Самовывоз' : `Адрес: ${order.address || 'не указан'}`}</p>
       {order.comment && <p>Комментарий: {order.comment}</p>}
       {order.notifyError && <p className="notify-error">Бот не доставил уведомление: {order.notifyError}</p>}
-      <div className="admin-actions">{ORDER_STEPS[order.status] && <button className="primary-button" type="button" onClick={() => void update(order.id, ORDER_STEPS[order.status].next)}>{ORDER_STEPS[order.status].label}</button>}{ORDER_STEPS[order.status] && <button className="secondary-button" type="button" onClick={() => void update(order.id, 'cancelled')}>Отменить</button>}</div>
+      <div className="admin-actions">{ORDER_STEPS[order.status] && <button className="primary-button" type="button" disabled={pendingOrderId !== null} aria-busy={pendingOrderId === order.id} onClick={() => void update(order.id, ORDER_STEPS[order.status].next)}>{pendingOrderId === order.id && <LoadingSpinner small />}{pendingOrderId === order.id ? 'Сохраняем…' : ORDER_STEPS[order.status].label}</button>}{ORDER_STEPS[order.status] && <button className="secondary-button" type="button" disabled={pendingOrderId !== null} onClick={() => void update(order.id, 'cancelled')}>{pendingOrderId === order.id ? 'Сохраняем…' : 'Отменить'}</button>}</div>
     </li>)}</ul>}</section>;
 }
 
@@ -373,14 +382,18 @@ function AdminMenuScreen() {
   useBackButton();
   const [version, setVersion] = useState(0);
   const [errorText, setErrorText] = useState('');
+  const [saving, setSaving] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const [newItem, setNewItem] = useState({ categoryId: '', name: '', description: '', photoUrl: '', price: '', isAvailable: true });
   const load = useCallback((signal: AbortSignal) => api<MenuData>('/api/menu?all=1', { signal }), []);
   const { data, loading, error, reload } = usePollingResource(`admin-menu:${version}`, load);
   const refresh = () => setVersion((v) => v + 1);
   const save = async (path: string, method: string, body: unknown) => {
-    try { await api(path, { method, body: JSON.stringify(body) }); setErrorText(''); refresh(); }
-    catch (reason) { setErrorText(reason instanceof Error ? reason.message : 'Не удалось сохранить изменения'); }
+    setSaving(true);
+    hapticImpact();
+    try { await api(path, { method, body: JSON.stringify(body) }); hapticNotification('success'); setErrorText(''); refresh(); return true; }
+    catch (reason) { hapticNotification('error'); setErrorText(reason instanceof Error ? reason.message : 'Не удалось сохранить изменения'); return false; }
+    finally { setSaving(false); }
   };
   if (loading) return <LoadingState text="Загружаем меню…" />;
   if (!data) return <ErrorState message={error || 'Не удалось загрузить меню'} onRetry={reload} />;
@@ -388,24 +401,24 @@ function AdminMenuScreen() {
     <h2>Категории</h2><ul className="admin-entity-list">{data.categories.map((category: Category) => <li key={category.id}>
       <input aria-label={`Название категории ${category.name}`} defaultValue={category.name} onBlur={(e) => { if (e.target.value.trim() && e.target.value !== category.name) void save(`/api/admin/categories/${category.id}`, 'PATCH', { name: e.target.value }); }} />
       <label>Порядок <input type="number" defaultValue={category.sort} onBlur={(e) => { const sort = Number(e.target.value); if (Number.isInteger(sort) && sort !== category.sort) void save(`/api/admin/categories/${category.id}`, 'PATCH', { sort }); }} /></label>
-      <button className="secondary-button" type="button" onClick={() => void save(`/api/admin/categories/${category.id}`, 'PATCH', { isHidden: !category.isHidden })}>{category.isHidden ? 'Показать' : 'Скрыть'}</button>
+      <button className="secondary-button" type="button" disabled={saving} onClick={() => void save(`/api/admin/categories/${category.id}`, 'PATCH', { isHidden: !category.isHidden })}>{saving ? <><LoadingSpinner small /> Сохраняем…</> : category.isHidden ? 'Показать' : 'Скрыть'}</button>
     </li>)}</ul>
-    <form className="admin-create" onSubmit={(e) => { e.preventDefault(); if (newCategory.trim()) void save('/api/admin/categories', 'POST', { name: newCategory.trim() }).then(() => setNewCategory('')); }}><h3>Новая категория</h3><input required value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Название" /><button className="primary-button">Создать</button></form>
-    <h2>Блюда</h2><ul className="admin-entity-list">{data.items.map((item: MenuItem) => <ItemEditor key={item.id} item={item} categories={data.categories} onSave={(body) => save(`/api/admin/items/${item.id}`, 'PATCH', body)} />)}</ul>
-    <form className="admin-create" onSubmit={(e) => { e.preventDefault(); void save('/api/admin/items', 'POST', { ...newItem, categoryId: Number(newItem.categoryId), price: Number(newItem.price) }).then(() => setNewItem({ categoryId: '', name: '', description: '', photoUrl: '', price: '', isAvailable: true })); }}>
+    <form className="admin-create" onSubmit={(e) => { e.preventDefault(); if (newCategory.trim()) void save('/api/admin/categories', 'POST', { name: newCategory.trim() }).then((ok) => { if (ok) setNewCategory(''); }); }}><h3>Новая категория</h3><input required value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Название" /><button className="primary-button" disabled={saving}>{saving ? <><LoadingSpinner small /> Сохраняем…</> : 'Создать'}</button></form>
+    <h2>Блюда</h2><ul className="admin-entity-list">{data.items.map((item: MenuItem) => <ItemEditor key={item.id} item={item} categories={data.categories} saving={saving} onSave={(body) => save(`/api/admin/items/${item.id}`, 'PATCH', body)} />)}</ul>
+    <form className="admin-create" onSubmit={(e) => { e.preventDefault(); void save('/api/admin/items', 'POST', { ...newItem, categoryId: Number(newItem.categoryId), price: Number(newItem.price) }).then((ok) => { if (ok) setNewItem({ categoryId: '', name: '', description: '', photoUrl: '', price: '', isAvailable: true }); }); }}>
       <h3>Новое блюдо</h3><select required value={newItem.categoryId} onChange={(e) => setNewItem({ ...newItem, categoryId: e.target.value })}><option value="">Категория</option>{data.categories.filter((c) => !c.isHidden).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
       <input required placeholder="Название" value={newItem.name} onChange={(e) => setNewItem({ ...newItem, name: e.target.value })} /><textarea placeholder="Описание" value={newItem.description} onChange={(e) => setNewItem({ ...newItem, description: e.target.value })} />
       <input type="number" min="0" required placeholder="Цена" value={newItem.price} onChange={(e) => setNewItem({ ...newItem, price: e.target.value })} /><input type="url" placeholder="Фото (HTTPS URL)" value={newItem.photoUrl} onChange={(e) => setNewItem({ ...newItem, photoUrl: e.target.value })} />
-      <label><input type="checkbox" checked={newItem.isAvailable} onChange={(e) => setNewItem({ ...newItem, isAvailable: e.target.checked })} /> В наличии</label><button className="primary-button">Создать блюдо</button>
+      <label><input type="checkbox" checked={newItem.isAvailable} onChange={(e) => setNewItem({ ...newItem, isAvailable: e.target.checked })} /> В наличии</label><button className="primary-button" disabled={saving}>{saving ? <><LoadingSpinner small /> Сохраняем…</> : 'Создать блюдо'}</button>
     </form></section>;
 }
 
-function ItemEditor({ item, categories, onSave }: { item: MenuItem; categories: Category[]; onSave: (body: Record<string, unknown>) => Promise<void> }) {
+function ItemEditor({ item, categories, saving, onSave }: { item: MenuItem; categories: Category[]; saving: boolean; onSave: (body: Record<string, unknown>) => Promise<boolean> }) {
   const [draft, setDraft] = useState({ categoryId: item.categoryId, name: item.name, description: item.description || '', photoUrl: item.photoUrl || '', price: item.price, isAvailable: item.isAvailable, isHidden: item.isHidden, sort: item.sort });
   return <li className="admin-item-editor"><input aria-label="Название блюда" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /><select value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: Number(e.target.value) })}>{categories.map((c) => <option value={c.id} key={c.id}>{c.name}{c.isHidden ? ' (скрыта)' : ''}</option>)}</select>
     <textarea aria-label="Описание" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /><input aria-label="Цена" type="number" min="0" value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /><input aria-label="HTTPS URL фото" value={draft.photoUrl} onChange={(e) => setDraft({ ...draft, photoUrl: e.target.value })} />
     <label><input type="checkbox" checked={draft.isAvailable} onChange={(e) => setDraft({ ...draft, isAvailable: e.target.checked })} /> В наличии</label><label><input type="checkbox" checked={draft.isHidden} onChange={(e) => setDraft({ ...draft, isHidden: e.target.checked })} /> Скрыто</label><label>Порядок<input aria-label="Порядок" type="number" value={draft.sort} onChange={(e) => setDraft({ ...draft, sort: Number(e.target.value) })} /></label>
-    <button className="primary-button" type="button" onClick={() => void onSave(draft)}>Сохранить</button><button className="secondary-button" type="button" onClick={() => void onSave({ isHidden: !draft.isHidden })}>{draft.isHidden ? 'Показать' : 'Скрыть'}</button></li>;
+    <button className="primary-button" type="button" disabled={saving} aria-busy={saving} onClick={() => void onSave(draft)}>{saving ? <><LoadingSpinner small /> Сохраняем…</> : 'Сохранить'}</button><button className="secondary-button" type="button" disabled={saving} onClick={() => void onSave({ isHidden: !draft.isHidden })}>{draft.isHidden ? 'Показать' : 'Скрыть'}</button></li>;
 }
 
 function AdminOnly({ isAdmin, children }: { isAdmin: boolean; children: ReactNode }) {
@@ -416,16 +429,16 @@ function OperatorNav({ user }: { user: ApiUser }) {
   const location = useLocation();
   return (
     <nav className="app-tabs" aria-label="Разделы приложения">
-      <Link to="/">Меню</Link>
-      <Link to="/orders">Мои заказы</Link>
-      {user.isAdmin && <Link to="/admin">Оператор</Link>}
-      {user.isAdmin && location.pathname.startsWith('/admin') && <Link to="/admin/menu">Меню</Link>}
+      <Link to="/" onClick={hapticSelection}>Меню</Link>
+      <Link to="/orders" onClick={hapticSelection}>Мои заказы</Link>
+      {user.isAdmin && <Link to="/admin" onClick={hapticSelection}>Оператор</Link>}
+      {user.isAdmin && location.pathname.startsWith('/admin') && <Link to="/admin/menu" onClick={hapticSelection}>Меню</Link>}
     </nav>
   );
 }
 
 function RouteNotFound() {
-  return <section><h1>Страница не найдена</h1><Link to="/">Вернуться в меню</Link></section>;
+  return <section><h1>Страница не найдена</h1><Link to="/" onClick={hapticSelection}>Вернуться в меню</Link></section>;
 }
 
 function AppContent({ user }: { user: ApiUser }) {
@@ -435,7 +448,7 @@ function AppContent({ user }: { user: ApiUser }) {
   const total = useCartTotal(menu);
   const { items } = useCart();
   const count = useMemo(() => Object.values(items).reduce((sum, qty) => sum + qty, 0), [items]);
-  const openCart = useCallback(() => navigate('/cart'), [navigate]);
+  const openCart = useCallback(() => { hapticSelection(); navigate('/cart'); }, [navigate]);
 
   return (
     <div className="app-shell">

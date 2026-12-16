@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { inTelegram, tg } from '../telegram';
+import { hapticImpact } from '../telegram';
 import { CartContext, type CartItems } from './CartContext';
 
 function readCart(): CartItems {
@@ -29,7 +29,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if ((current[itemId] ?? 0) >= 50) return current;
       return { ...current, [itemId]: (current[itemId] ?? 0) + 1 };
     });
-    if (inTelegram) tg.HapticFeedback.impactOccurred('light');
+    hapticImpact();
   }, []);
 
   const removeOne = useCallback((itemId: number) => {
@@ -42,6 +42,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return { ...current, [itemId]: qty - 1 };
     });
+    hapticImpact();
   }, []);
 
   const clear = useCallback(() => setItems({}), []);
