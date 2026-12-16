@@ -62,14 +62,21 @@ npx vercel dev
 | `PATCH` | `/api/admin/items/:id` | Изменение блюда; скрытие вместо удаления |
 | `POST` | `/api/bot` | Telegram webhook: проверяет `X-Telegram-Bot-Api-Secret-Token`, отвечает на `/start` кнопкой Mini App |
 
-После добавления `BOT_WEBHOOK_SECRET` и `WEB_APP_URL` в Production и повторного деплоя задайте webhook через Vercel CLI:
+После добавления `BOT_WEBHOOK_SECRET` и `WEB_APP_URL` в Production и повторного деплоя задайте webhook. Vercel не возвращает Secret-значения локальному CLI, поэтому создайте игнорируемый Git файл `.env.production.local` и укажите в нём production-токен из BotFather, тот же `BOT_WEBHOOK_SECRET` и публичный URL:
 
-```bash
-npx vercel link
-npx vercel env run -e production -- npm run bot:webhook:set:production
+```dotenv
+BOT_TOKEN=полный_токен_из_BotFather
+BOT_WEBHOOK_SECRET=тот_же_секрет_что_в_Vercel
+WEB_APP_URL=https://shawarma-tma-eta.vercel.app
 ```
 
-`vercel env run` передаёт переменные прямо процессу, не записывая Sensitive-значения в файл. Не используйте `vercel env pull` для получения секретов: вместо них CLI может записать `[SENSITIVE]`, это не настоящий токен. Команда `setWebhook` отправляет Telegram callback URL `WEB_APP_URL/api/bot`, `secret_token` и `allowed_updates: ["message"]`. Для локального тестового бота используйте отдельный `.env` с его токеном, секретом и туннельным `WEB_APP_URL`, затем `npm run bot:webhook:set`. Не регистрируйте тестовый туннель на production-боте.
+Если секрет потерян, задайте новый в Vercel и сохраните то же значение в этом файле. Затем зарегистрируйте webhook:
+
+```bash
+npm run bot:webhook:set:production
+```
+
+Не используйте `vercel env pull` как источник Secret-значений: вместо них CLI записывает `[SENSITIVE]`, это не настоящий токен. Команда `setWebhook` отправляет Telegram callback URL `WEB_APP_URL/api/bot`, `secret_token` и `allowed_updates: ["message"]`. Для локального тестового бота используйте отдельный `.env` с его токеном, секретом и туннельным `WEB_APP_URL`, затем `npm run bot:webhook:set`. Не регистрируйте тестовый туннель на production-боте.
 
 ## Проверки и бонусы
 

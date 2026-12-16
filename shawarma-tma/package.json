@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "bot:webhook:set": "node --env-file=.env scripts/set-webhook.js",
-    "bot:webhook:set:production": "node scripts/set-webhook.js"
+    "bot:webhook:set:production": "node --env-file=.env.production.local scripts/set-webhook.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
