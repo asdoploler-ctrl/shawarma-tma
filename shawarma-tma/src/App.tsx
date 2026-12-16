@@ -20,7 +20,7 @@ function formatPrice(price: number) {
 
 function MenuLoadingOrError() {
   const { loading, error, reload } = useMenu();
-  if (loading) return <LoadingState text="Загружаем меню…" />;
+  if (loading) return <LoadingState text="Сейчас откроем меню…" />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
   return null;
 }
@@ -46,7 +46,7 @@ function DishCard({ item }: { item: MenuItem }) {
 function MenuScreen() {
   const { menu } = useMenu();
   if (!menu) return <MenuLoadingOrError />;
-  if (!menu.categories.length) return <><h1>Меню</h1><p className="empty-state">Меню пока пусто.</p></>;
+  if (!menu.categories.length) return <><h1>Меню</h1><p className="empty-state">Мы пока наполняем меню. Загляните чуть позже — скоро здесь появятся блюда.</p></>;
   return (
     <>
       <h1>Меню</h1>
@@ -71,7 +71,7 @@ function ItemScreen() {
   const { items: cart, add } = useCart();
   const item = menu?.items.find((entry) => entry.id === Number(id));
   if (!menu) return <MenuLoadingOrError />;
-  if (!item) return <section><h1>Блюдо не найдено</h1><Link to="/" onClick={hapticSelection}>Вернуться в меню</Link></section>;
+  if (!item) return <section><h1>Не нашли это блюдо</h1><p className="empty-state">Возможно, его уже убрали из меню.</p><Link to="/" onClick={hapticSelection}>Вернуться в меню</Link></section>;
   return (
     <article className={`item-detail${item.isAvailable ? '' : ' unavailable'}`}>
       <ImageWithPlaceholder src={item.photoUrl} alt={item.name} />
@@ -97,8 +97,8 @@ function CartScreen() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const sending = useRef(false);
-  if (loading || error) return loading ? <LoadingState text="Загружаем корзину…" /> : <ErrorState message={error} onRetry={reload} />;
-  if (!menu) return <LoadingState text="Загружаем корзину…" />;
+  if (loading || error) return loading ? <LoadingState text="Подготовим вашу корзину…" /> : <ErrorState message={error} onRetry={reload} />;
+  if (!menu) return <LoadingState text="Подготовим вашу корзину…" />;
 
   const menuItems = new Map(menu.items.map((item) => [item.id, item]));
   const lines = Object.entries(items).flatMap(([id, qty]) => {
@@ -185,7 +185,7 @@ function CartScreen() {
   return (
     <section>
       <h1>Корзина</h1>
-      {!lines.length ? <p className="empty-state">Корзина пуста.</p> : (
+      {!lines.length ? <p className="empty-state">Пока здесь пусто. Добавьте что-нибудь вкусное из меню — и возвращайтесь оформить заказ.</p> : (
         <>
           <ul className="cart-list">
             {lines.map(({ item, qty }) => (
@@ -277,7 +277,7 @@ function ResourceRefreshError({ message, onRetry, refreshing = false }: { messag
     <div className="resource-refresh-error" role="status">
       <span>Не удалось обновить данные: {message}</span>
       <button className="secondary-button" type="button" onClick={() => { hapticSelection(); onRetry(); }} disabled={refreshing} aria-busy={refreshing}>
-        {refreshing && <LoadingSpinner small />}{refreshing ? 'Обновляем…' : 'Повторить'}
+        {refreshing && <LoadingSpinner small />}{refreshing ? 'Обновляем…' : 'Попробовать ещё раз'}
       </button>
     </div>
   );
@@ -288,14 +288,14 @@ function OrdersScreen() {
     api<{ orders: OrderDetails[] }>('/api/orders', { signal }).then((response) => response.orders), []);
   const { data: orders, loading, error, reload, refreshing } = usePollingResource('my-orders', loadOrders);
 
-  if (loading) return <LoadingState text="Загружаем ваши заказы…" />;
+  if (loading) return <LoadingState text="Собираем ваши заказы…" />;
   if (!orders) return <ErrorState message={error || 'Не удалось загрузить заказы'} onRetry={reload} />;
 
   return (
     <section>
       <h1>Мои заказы</h1>
       {error && <ResourceRefreshError message={error} onRetry={reload} refreshing={refreshing} />}
-      {!orders.length ? <p className="empty-state">Заказов пока нет.</p> : (
+      {!orders.length ? <p className="empty-state">Пока заказов нет. Как только оформите первый, он появится здесь.</p> : (
         <ul className="orders-list">
           {orders.map((order) => {
             const status = orderStatusLabel(order);
@@ -323,8 +323,8 @@ function OrderScreen() {
     api<{ order: OrderDetails }>(`/api/orders/${encodeURIComponent(id)}`, { signal }).then((response) => response.order), [id]);
   const { data: order, loading, error, reload, refreshing } = usePollingResource(`order:${id}`, loadOrder, 5000, isTerminalOrder);
 
-  if (loading) return <LoadingState text="Загружаем заказ…" />;
-  if (!order) return <ErrorState message={error || 'Заказ не найден'} onRetry={reload} />;
+  if (loading) return <LoadingState text="Открываем детали заказа…" />;
+  if (!order) return <ErrorState message={error || 'Не получилось найти заказ'} onRetry={reload} />;
   const status = orderStatusLabel(order);
   return (
     <section className="order-page">
@@ -363,12 +363,12 @@ function OperatorOrdersScreen() {
     catch (reason) { hapticNotification('error'); window.alert(reason instanceof Error ? reason.message : 'Не удалось изменить заказ'); }
     finally { setPendingOrderId(null); }
   };
-  if (loading) return <LoadingState text="Загружаем заказы…" />;
+  if (loading) return <LoadingState text="Загружаем новые заказы…" />;
   if (!data) return <ErrorState message={error || 'Не удалось загрузить заказы'} onRetry={reload} />;
   const filters = [['active', 'Активные'], ['new', 'Новые'], ['accepted', 'Принятые'], ['cooking', 'Готовятся'], ['delivering', 'В пути'], ['done', 'Доставленные'], ['cancelled', 'Отменённые']];
   return <section><h1>Заказы</h1><div className="admin-chips">{filters.map(([value, label]) => <button key={value} type="button" className={filter === value ? 'selected' : ''} onClick={() => { hapticSelection(); setFilter(value); }}>{label}</button>)}</div>
     {error && <ResourceRefreshError message={error} onRetry={reload} refreshing={refreshing} />}
-    {!data.length ? <p className="empty-state">Заказов нет.</p> : <ul className="admin-order-list">{data.map((order) => <li className="admin-order" key={order.id}>
+    {!data.length ? <p className="empty-state">Здесь пока тихо — новые заказы появятся автоматически.</p> : <ul className="admin-order-list">{data.map((order) => <li className="admin-order" key={order.id}>
       <header><strong>Заказ №{order.id}</strong><time>{new Date(order.createdAt).toLocaleString('ru-RU')}</time></header>
       <p>{order.items.map((item) => `${item.name} × ${item.qty}`).join(', ')}</p><p><strong>{formatPrice(order.total)}</strong> · {order.customerName || 'Клиент'}</p>
       <p><a href={`tel:${order.phone}`}>{order.phone}</a></p><p>{order.deliveryType === 'pickup' ? 'Самовывоз' : `Адрес: ${order.address || 'не указан'}`}</p>
@@ -395,7 +395,7 @@ function AdminMenuScreen() {
     catch (reason) { hapticNotification('error'); setErrorText(reason instanceof Error ? reason.message : 'Не удалось сохранить изменения'); return false; }
     finally { setSaving(false); }
   };
-  if (loading) return <LoadingState text="Загружаем меню…" />;
+  if (loading) return <LoadingState text="Открываем редактор меню…" />;
   if (!data) return <ErrorState message={error || 'Не удалось загрузить меню'} onRetry={reload} />;
   return <section><h1>Управление меню</h1>{(errorText || error) && <p className="field-error" role="alert">{errorText || error}</p>}
     <h2>Категории</h2><ul className="admin-entity-list">{data.categories.map((category: Category) => <li key={category.id}>

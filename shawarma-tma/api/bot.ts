@@ -58,7 +58,7 @@ export const POST = withErrors(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: 'Привет! Здесь можно посмотреть меню и оформить заказ.',
+        text: 'Привет! Рады вас видеть 😊\nОткройте меню, выберите любимые блюда и оформите заказ — всё просто.',
         reply_markup: {
           inline_keyboard: [[{ text: 'Открыть меню', web_app: { url: webAppUrl } }]],
         },

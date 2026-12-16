@@ -14,6 +14,31 @@ const selectOrder = `select o.id, o.tg_user_id as "tgUserId", o.customer_name as
   coalesce((select json_agg(json_build_object('itemId', oi.item_id, 'name', oi.name, 'price', oi.price, 'qty', oi.qty) order by oi.item_id)
     from order_items oi where oi.order_id = o.id), '[]'::json) as items from orders o`;
 
+function customerStatusMessage(status: string, deliveryType: string) {
+  if (status === 'accepted') return {
+    emoji: '✅', title: 'Заказ принят!', body: 'Спасибо, что выбрали нас. Мы уже передали его в работу.',
+  };
+  if (status === 'cooking') return {
+    emoji: '👨‍🍳', title: 'Готовим ваш заказ!', body: 'Стараемся побыстрее. Скоро всё будет готово.',
+  };
+  if (status === 'delivering' && deliveryType === 'pickup') return {
+    emoji: '🎉', title: 'Заказ готов к выдаче!', body: 'Можно забирать. Приятного аппетита!',
+  };
+  if (status === 'delivering') return {
+    emoji: '🛵', title: 'Заказ уже в пути!', body: 'Курьер скоро будет у вас. Пожалуйста, оставайтесь на связи.',
+  };
+  if (status === 'done' && deliveryType === 'pickup') return {
+    emoji: '😋', title: 'Спасибо, что забрали заказ!', body: 'Приятного аппетита. Будем рады видеть вас снова!',
+  };
+  if (status === 'done') return {
+    emoji: '🎉', title: 'Заказ доставлен!', body: 'Приятного аппетита. Будем рады видеть вас снова!',
+  };
+  if (status === 'cancelled') return {
+    emoji: '😔', title: 'Заказ отменён', body: 'Если это произошло по ошибке, напишите нам — поможем разобраться.',
+  };
+  return { emoji: '🍽️', title: 'Статус заказа обновлён', body: 'Откройте приложение, чтобы посмотреть подробности.' };
+}
+
 export const GET = withErrors(async (req) => {
   const user = authenticate(req);
   const id = getId(req);
@@ -35,7 +60,7 @@ export const PATCH = withErrors(async (req) => {
   if (body.status !== 'cancelled' || user.isAdmin) requireAdmin(req);
   let result;
   if (user.isAdmin) {
-    result = await sql`update orders set status = ${body.status}, updated_at = now() where id = ${id} and status not in ('done', 'cancelled') returning id, tg_user_id as "tgUserId"`;
+    result = await sql`update orders set status = ${body.status}, updated_at = now() where id = ${id} and status not in ('done', 'cancelled') returning id, tg_user_id as "tgUserId", delivery_type as "deliveryType"`;
     if (!result.length) {
       const exists = await sql`select id from orders where id = ${id}`;
       if (!exists.length) throw new HttpError(404, 'Заказ не найден');
@@ -43,7 +68,7 @@ export const PATCH = withErrors(async (req) => {
     }
   } else {
     if (body.status !== 'cancelled') throw new HttpError(403, 'Клиент может только отменить свой новый заказ');
-    result = await sql`update orders set status = 'cancelled', updated_at = now() where id = ${id} and tg_user_id = ${user.id} and status = 'new' returning id, tg_user_id as "tgUserId"`;
+    result = await sql`update orders set status = 'cancelled', updated_at = now() where id = ${id} and tg_user_id = ${user.id} and status = 'new' returning id, tg_user_id as "tgUserId", delivery_type as "deliveryType"`;
     if (!result.length) {
       const owned = await sql`select status from orders where id = ${id} and tg_user_id = ${user.id}`;
       if (!owned.length) throw new HttpError(404, 'Заказ не найден');
@@ -51,7 +76,8 @@ export const PATCH = withErrors(async (req) => {
     }
   }
   if (!result.length) throw new HttpError(404, 'Заказ не найден');
-  const labels: Record<string, string> = { new: 'новый', accepted: 'принят', cooking: 'готовится', delivering: 'в пути', done: 'доставлен', cancelled: 'отменён' };
+  const message = customerStatusMessage(body.status, result[0].deliveryType);
+  const text = `${message.emoji} <b>Заказ №${id}</b>\n\n${message.title}\n${message.body}`;
   let notifyError: string | null = null;
   const token = env.BOT_TOKEN;
   if (!token) notifyError = 'На сервере не настроен BOT_TOKEN';
@@ -60,7 +86,7 @@ export const PATCH = withErrors(async (req) => {
       const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: result[0].tgUserId, text: `Заказ №${id}: ${labels[body.status]}` }),
+        body: JSON.stringify({ chat_id: result[0].tgUserId, text, parse_mode: 'HTML' }),
         signal: AbortSignal.timeout(5000),
       });
       const data = await response.json() as { ok?: boolean; description?: string };

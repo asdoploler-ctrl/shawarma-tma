@@ -460,6 +460,10 @@ h3 { font-weight: 650; letter-spacing: -.015em; }
 .empty-state { padding: 22px 16px; border: 1px dashed color-mix(in srgb, var(--hint) 28%, transparent); border-radius: 18px; text-align: center; }
 .screen-state-loading { margin-top: 18px; padding: 22px 16px; border: 1px solid color-mix(in srgb, var(--hint) 14%, transparent); border-radius: 18px; background: var(--card); }
 .screen-state-error { padding: 18px; border: 1px solid color-mix(in srgb, var(--hint) 16%, transparent); border-radius: 18px; background: var(--card); }
+.empty-state, .screen-state { font-size: 1.04rem; line-height: 1.55; }
+.screen-state-error p { margin: 0 0 14px; font-size: 1.05rem; }
+.screen-state .secondary-button { font-size: .98rem; }
+.unavailable-label, .field-hint { font-size: .96rem; }
 
 @media (max-width: 380px) {
   .app-shell { padding-right: 14px; padding-left: 14px; }

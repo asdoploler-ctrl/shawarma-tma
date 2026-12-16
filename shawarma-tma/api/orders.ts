@@ -1,6 +1,43 @@
 import { authenticate, HttpError, requireAdmin } from '../server/auth.js';
 import { sql } from '../server/db.js';
 import { json, readJson, withErrors } from '../server/http.js';
+import { env } from 'node:process';
+import { sendTelegramMessage } from '../server/telegram.js';
+
+async function notifyOperators(order: Record<string, unknown>) {
+  const operatorIds = [...new Set((env.ADMIN_IDS ?? '')
+    .split(',')
+    .map((value) => Number(value.trim()))
+    .filter((id) => Number.isSafeInteger(id) && id > 0))];
+  if (!operatorIds.length) {
+    console.error('[orders] cannot notify operators: ADMIN_IDS is empty or invalid');
+    return;
+  }
+
+  const lines = Array.isArray(order.items)
+    ? order.items.map((item) => {
+      const row = item as { name?: unknown; qty?: unknown };
+      return `• ${String(row.name ?? 'Блюдо')} × ${String(row.qty ?? 1)}`;
+    })
+    : [];
+  const delivery = order.deliveryType === 'pickup'
+    ? 'Самовывоз'
+    : `Доставка: ${String(order.address ?? 'адрес не указан')}`;
+  const text = [
+    `🛎 Новый заказ №${String(order.id)}`,
+    `Клиент: ${String(order.customerName || 'Имя не указано')}`,
+    `Телефон: ${String(order.phone ?? 'не указан')}`,
+    delivery,
+    ...lines,
+    `Итого: ${String(order.total)} ₽`,
+    order.comment ? `Комментарий: ${String(order.comment)}` : '',
+  ].filter(Boolean).join('\n');
+
+  await Promise.all(operatorIds.map(async (operatorId) => {
+    const result = await sendTelegramMessage(operatorId, text);
+    if (!result.ok) console.error('[orders] operator notification failed', { orderId: order.id, operatorId, error: result.error });
+  }));
+}
 
 const orderListSelect = `select o.id, o.tg_user_id as "tgUserId", o.customer_name as "customerName", o.phone,
   o.delivery_type as "deliveryType", o.address, o.comment, o.status, o.total,
@@ -113,5 +150,6 @@ export const POST = withErrors(async (req) => {
   }
   if (result.savedCount !== items.length) throw new HttpError(500, 'Не удалось сохранить позиции заказа');
   const order = Object.fromEntries(Object.entries(result).filter(([key]) => key !== 'names' && key !== 'savedCount'));
+  await notifyOperators(order);
   return json({ order }, 201);
 });

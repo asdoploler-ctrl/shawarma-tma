@@ -17,7 +17,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
   return (
     <section className="screen-state screen-state-error" role="alert">
       <p>{message}</p>
-      <button className="secondary-button" type="button" onClick={() => { hapticSelection(); onRetry(); }}>Повторить</button>
+      <button className="secondary-button" type="button" onClick={() => { hapticSelection(); onRetry(); }}>Попробовать ещё раз</button>
     </section>
   );
 }
