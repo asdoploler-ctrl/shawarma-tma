@@ -1,1 +1,1 @@
-{"root":["./api/me.ts","./api/menu.ts","./api/orders.ts","./api/ping.ts","./api/admin/categories.ts","./api/admin/items.ts","./api/admin/categories/[id].ts","./api/admin/items/[id].ts","./api/orders/[id].ts","./server/auth.ts","./server/db.ts","./server/http.ts"],"version":"6.0.3"}
+{"root":["./api/bot.ts","./api/me.ts","./api/menu.ts","./api/orders.ts","./api/ping.ts","./api/admin/categories.ts","./api/admin/items.ts","./api/admin/categories/[id].ts","./api/admin/items/[id].ts","./api/orders/[id].ts","./server/auth.ts","./server/db.ts","./server/http.ts"],"version":"6.0.3"}

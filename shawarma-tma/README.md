@@ -1,75 +1,98 @@
-# React + TypeScript + Vite
+# Шаверма у Мишани — Telegram Mini App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Мини-приложение для заказа шавермы в Telegram: клиент просматривает меню, оформляет доставку или самовывоз и отслеживает заказ. Оператор управляет меню, принимает заказы и меняет их статусы; API хранит данные в Neon и проверяет Telegram `initData` на сервере.
 
-Currently, two official plugins are available:
+## Ссылки
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Production-домен: `https://shawarma-tma-eta.vercel.app`.
+- Production Mini App: `https://t.me/<имя_бота>/<short_name_приложения>` — заполнить после настройки BotFather.
+- Репозиторий: `<ссылка_на_репозиторий>`.
 
-## React Compiler
+## Стек
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- React 19, TypeScript, Vite 8, React Router 7.
+- Vercel Functions и Neon Postgres.
+- Telegram Mini Apps SDK через `Telegram.WebApp`.
 
-## Expanding the ESLint configuration
+## Локальный запуск
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Требуются Node.js 20.6+ и npm. Секреты не добавляйте в Git.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm i
+npx vercel link
+npx vercel env pull .env
+npm run db:migrate
+npx vercel dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Откройте `http://localhost:3000`. Для локального mock-режима добавьте `ALLOW_MOCK_AUTH=1` в `.env` и откройте `/?mock=client` или `/?mock=admin`. Это работает только локально; на Vercel `ALLOW_MOCK_AUTH` задавать нельзя.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Для отладки в настоящем Telegram используйте отдельного тестового бота. В локальном `.env` укажите токен именно этого бота и `ALLOW_MOCK_AUTH=0`, затем запустите `npx vercel dev` и `cloudflared tunnel --url http://localhost:3000`. У тестового бота задайте Menu Button на выданный `https://…trycloudflare.com/?eruda`. Туннель закрывайте после отладки; production-бот должен вести на production-домен.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Переменные окружения
 
+Значения секретов намеренно не хранятся в README.
+
+| Имя | Назначение | Где задавать |
+| --- | --- | --- |
+| `BOT_TOKEN` | Проверка `initData` и отправка уведомлений | Vercel Production и Preview как Sensitive; локально — токен выбранного бота |
+| `BOT_WEBHOOK_SECRET` | Проверка запросов Telegram webhook | Vercel как Sensitive и локально; должен совпадать со значением при `setWebhook` |
+| `WEB_APP_URL` | HTTPS-адрес Mini App; используется в кнопке `/start` | Production/Preview Vercel и локально для тестового бота |
+| `ADMIN_IDS` | Telegram ID операторов через запятую | Vercel Production и Preview; локально для разработки |
+| `DATABASE_URL` | Подключение к Neon Postgres | Интеграция Neon в Vercel; локально через `vercel env pull` |
+| `ALLOW_MOCK_AUTH` | Мок-вход `?mock=client/admin` | Только локально. Никогда не добавлять в Vercel. Для туннеля установить `0` |
+
+Другие переменные, которые добавляет интеграция Neon, в приложении напрямую не настраиваются.
+
+## API
+
+Все ошибки API возвращаются в JSON. Пользовательские запросы используют `Authorization: tma <initData>`; административные маршруты проверяют роль оператора.
+
+| Метод | Путь | Назначение |
+| --- | --- | --- |
+| `GET` | `/api/ping` | Проверка доступности API |
+| `GET` | `/api/me` | Проверенный Telegram-пользователь и роль |
+| `GET` | `/api/menu` | Категории и блюда; `?all=1` — полный список для оператора |
+| `GET`, `POST` | `/api/orders` | Список заказов пользователя и оформление заказа; оператору доступен `?scope=all` |
+| `GET`, `PATCH` | `/api/orders/:id` | Просмотр заказа и разрешённая смена статуса/отмена |
+| `POST` | `/api/admin/categories` | Создание категории |
+| `PATCH` | `/api/admin/categories/:id` | Переименование, порядок, скрытие или показ категории |
+| `POST` | `/api/admin/items` | Создание блюда |
+| `PATCH` | `/api/admin/items/:id` | Изменение блюда; скрытие вместо удаления |
+| `POST` | `/api/bot` | Telegram webhook: проверяет `X-Telegram-Bot-Api-Secret-Token`, отвечает на `/start` кнопкой Mini App |
+
+После добавления `BOT_WEBHOOK_SECRET` и `WEB_APP_URL` в Production и повторного деплоя задайте webhook через Vercel CLI:
+
+```bash
+npx vercel link
+npx vercel env run -e production -- npm run bot:webhook:set:production
 ```
+
+`vercel env run` передаёт переменные прямо процессу, не записывая Sensitive-значения в файл. Не используйте `vercel env pull` для получения секретов: вместо них CLI может записать `[SENSITIVE]`, это не настоящий токен. Команда `setWebhook` отправляет Telegram callback URL `WEB_APP_URL/api/bot`, `secret_token` и `allowed_updates: ["message"]`. Для локального тестового бота используйте отдельный `.env` с его токеном, секретом и туннельным `WEB_APP_URL`, затем `npm run bot:webhook:set`. Не регистрируйте тестовый туннель на production-боте.
+
+## Проверки и бонусы
+
+```bash
+npm run build
+npm run typecheck
+npm run lint
+```
+
+На Windows PowerShell можно выполнить автоматические production-проверки подписи и доступа:
+
+```powershell
+.\scripts\check-production.ps1
+```
+
+Скрипт скрыто запрашивает `initData` оператора и клиента, не печатает их и не записывает в файл. Проверку срока действия повторите с тем же initData через сутки.
+
+Реализованы Telegram MainButton и BackButton, haptic feedback, запрос номера телефона и разрешения писать в личные сообщения, автообновление статуса заказа, отложенная загрузка изображений с заглушкой и dev-консоль Eruda по параметру `?eruda`. Eruda и mock-auth исключаются из production-сборки.
+
+## Перед сдачей
+
+- Проверьте production Mini App с аккаунта оператора и отдельного аккаунта клиента.
+- Проведите проверки подписи `initData`, отключённого mock-auth, прав клиента и SPA-маршрутизации по методичке. Не вставляйте `initData` или токен в README, коммиты или сообщения.
+- Удалите тестовые заказы только для мок-ID `111111` и `999999`, если они есть.
+- В BotFather проверьте, что production Menu Button и Mini App URL указывают на короткий production-домен, а не на Preview или туннель.
+- Заполните ссылки в начале README и отправьте проверяющему production-ссылку, репозиторий и Telegram ID оператора.

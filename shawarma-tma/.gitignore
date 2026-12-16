@@ -24,6 +24,6 @@ dist-ssr
 *.sw?
 
 # секреты и локальные файлы Vercel
-.env
-.env*.local
+.env*
+!.env.example
 .vercel

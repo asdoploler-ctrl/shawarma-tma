@@ -5,6 +5,11 @@ import { inTelegram, tg } from './telegram';
 import './index.css';
 
 async function start() {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('eruda')) {
+    const { default: eruda } = await import('eruda');
+    eruda.init();
+  }
+
   if (import.meta.env.DEV && !inTelegram) {
     const { setupMock } = await import('./dev/mock');
     setupMock();
