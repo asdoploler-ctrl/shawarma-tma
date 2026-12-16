@@ -425,14 +425,63 @@ function AdminOnly({ isAdmin, children }: { isAdmin: boolean; children: ReactNod
   return isAdmin ? <>{children}</> : <Navigate to="/" replace />;
 }
 
+function NavigationIcon({ name }: { name: 'menu' | 'orders' | 'operator' }) {
+  if (name === 'menu') return <svg className="app-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v10.5H14v-6h-4v6H3.5V10Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>;
+  if (name === 'orders') return <svg className="app-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5" stroke="currentColor" strokeWidth="1.7" /><path d="M9 8h6M9 12h6M9 16h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>;
+  return <svg className="app-nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="7" width="17" height="13.5" rx="2.5" stroke="currentColor" strokeWidth="1.7" /><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3.5 12h17M10 12v2h4v-2" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>;
+}
+
 function OperatorNav({ user }: { user: ApiUser }) {
   const location = useLocation();
+  const [operatorMenuPath, setOperatorMenuPath] = useState<string | null>(null);
+  const operatorMenuOpen = operatorMenuPath === location.pathname;
+  const operatorMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!operatorMenuOpen) return;
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!operatorMenuRef.current?.contains(event.target as Node)) setOperatorMenuPath(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOperatorMenuPath(null);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePress);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePress);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [operatorMenuOpen]);
+
   return (
     <nav className="app-tabs" aria-label="Разделы приложения">
-      <Link to="/" onClick={hapticSelection}>Меню</Link>
-      <Link to="/orders" onClick={hapticSelection}>Мои заказы</Link>
-      {user.isAdmin && <Link to="/admin" onClick={hapticSelection}>Оператор</Link>}
-      {user.isAdmin && location.pathname.startsWith('/admin') && <Link to="/admin/menu" onClick={hapticSelection}>Меню</Link>}
+      <Link className={`app-nav-link${location.pathname === '/' || location.pathname.startsWith('/item/') ? ' is-active' : ''}`} to="/" aria-current={location.pathname === '/' || location.pathname.startsWith('/item/') ? 'page' : undefined} onClick={hapticSelection}>
+        <NavigationIcon name="menu" /><span>Меню</span>
+      </Link>
+      <Link className={`app-nav-link${location.pathname.startsWith('/orders') ? ' is-active' : ''}`} to="/orders" aria-current={location.pathname.startsWith('/orders') ? 'page' : undefined} onClick={hapticSelection}>
+        <NavigationIcon name="orders" /><span>Мои заказы</span>
+      </Link>
+      {user.isAdmin && (
+        <div className="operator-menu-wrap" ref={operatorMenuRef}>
+          <button
+            className={`operator-menu-trigger${location.pathname.startsWith('/admin') ? ' is-active' : ''}`}
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={operatorMenuOpen}
+            aria-current={location.pathname.startsWith('/admin') ? 'page' : undefined}
+            onClick={() => { hapticSelection(); setOperatorMenuPath((path) => path === location.pathname ? null : location.pathname); }}
+          >
+            <NavigationIcon name="operator" />
+            <span className="operator-trigger-label">Оператор<svg className="operator-menu-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+          </button>
+          {operatorMenuOpen && (
+            <div className="operator-menu-popover" role="menu" aria-label="Разделы оператора">
+              <Link role="menuitem" to="/admin" aria-current={location.pathname === '/admin' ? 'page' : undefined} onClick={() => { hapticSelection(); setOperatorMenuPath(null); }}><NavigationIcon name="orders" /><span>Заказы</span></Link>
+              <Link role="menuitem" to="/admin/menu" aria-current={location.pathname === '/admin/menu' ? 'page' : undefined} onClick={() => { hapticSelection(); setOperatorMenuPath(null); }}><NavigationIcon name="menu" /><span>Меню</span></Link>
+            </div>
+          )}
+        </div>
+      )}
     </nav>
   );
 }
@@ -465,7 +514,7 @@ function AppContent({ user }: { user: ApiUser }) {
           <Route path="*" element={<RouteNotFound />} />
         </Routes>
       </main>
-      {location.pathname !== '/cart' && <MainButton text={`Корзина · ${formatPrice(total)}`} onClick={openCart} disabled={count === 0} loading={loading} />}
+      {location.pathname !== '/cart' && <MainButton kind="cart" text={`Корзина · ${formatPrice(total)}`} onClick={openCart} disabled={count === 0} loading={loading} />}
     </div>
   );
 }
