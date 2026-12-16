@@ -12,8 +12,10 @@ export const PATCH = withErrors(async (req) => {
   const add = (column: string, value: unknown) => { values.push(value); fields.push(`${column} = $${values.length}`); };
   if (body.categoryId !== undefined) {
     if (!Number.isSafeInteger(body.categoryId) || (body.categoryId as number) <= 0) throw new HttpError(400, 'Выберите категорию');
-    const category = await sql`select id from categories where id = ${body.categoryId} and is_hidden = false`;
-    if (!category.length) throw new HttpError(400, 'Категория не найдена или скрыта');
+    // An existing dish inside a hidden category must remain editable. Hiding
+    // the category already controls whether clients can see its dishes.
+    const category = await sql`select id from categories where id = ${body.categoryId}`;
+    if (!category.length) throw new HttpError(400, 'Категория не найдена');
     add('category_id', body.categoryId);
   }
   if (body.name !== undefined) {
@@ -27,7 +29,12 @@ export const PATCH = withErrors(async (req) => {
   for (const [key, column] of [['description', 'description'], ['photoUrl', 'photo_url']] as const) {
     if (body[key] !== undefined) {
       if (body[key] !== null && typeof body[key] !== 'string') throw new HttpError(400, `${key} должен быть текстом`);
-      add(column, body[key]);
+      if (key === 'photoUrl' && typeof body[key] === 'string' && body[key].trim()) {
+        let photo: URL;
+        try { photo = new URL(body[key].trim()); } catch { throw new HttpError(400, 'Фото должно быть корректной HTTPS-ссылкой'); }
+        if (photo.protocol !== 'https:') throw new HttpError(400, 'Фото должно быть HTTPS-ссылкой');
+      }
+      add(column, key === 'photoUrl' && typeof body[key] === 'string' ? body[key].trim() || null : body[key]);
     }
   }
   for (const [key, column] of [['isAvailable', 'is_available'], ['isHidden', 'is_hidden']] as const) {

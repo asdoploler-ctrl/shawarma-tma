@@ -4,7 +4,7 @@ import { json, readJson, withErrors } from '../server/http.js';
 
 const orderListSelect = `select o.id, o.tg_user_id as "tgUserId", o.customer_name as "customerName", o.phone,
   o.delivery_type as "deliveryType", o.address, o.comment, o.status, o.total,
-  o.created_at as "createdAt", o.updated_at as "updatedAt" from orders o`;
+  o.created_at as "createdAt", o.updated_at as "updatedAt", o.notify_error as "notifyError" from orders o`;
 
 export const GET = withErrors(async (req) => {
   const user = authenticate(req);
@@ -13,16 +13,16 @@ export const GET = withErrors(async (req) => {
   if (scope && scope !== 'all') throw new HttpError(400, 'Недопустимая область заказов');
   if (scope === 'all') requireAdmin(req);
   const status = params.get('status');
-  const statuses = ['new', 'accepted', 'preparing', 'ready', 'completed', 'cancelled'];
+  const statuses = ['new', 'accepted', 'cooking', 'delivering', 'done', 'cancelled'];
   if (status && status !== 'active' && !statuses.includes(status)) throw new HttpError(400, 'Неизвестный статус заказа');
   const rows = scope === 'all'
     ? status === 'active'
-      ? await sql`${sql.unsafe(orderListSelect)} where o.status in ('new','accepted','preparing','ready') order by o.created_at desc`
+      ? await sql`${sql.unsafe(orderListSelect)} where o.status in ('new','accepted','cooking','delivering') order by o.created_at desc`
       : status
         ? await sql`${sql.unsafe(orderListSelect)} where o.status = ${status} order by o.created_at desc`
         : await sql`${sql.unsafe(orderListSelect)} order by o.created_at desc`
     : status === 'active'
-      ? await sql`${sql.unsafe(orderListSelect)} where o.tg_user_id = ${user.id} and o.status in ('new','accepted','preparing','ready') order by o.created_at desc`
+      ? await sql`${sql.unsafe(orderListSelect)} where o.tg_user_id = ${user.id} and o.status in ('new','accepted','cooking','delivering') order by o.created_at desc`
       : status
         ? await sql`${sql.unsafe(orderListSelect)} where o.tg_user_id = ${user.id} and o.status = ${status} order by o.created_at desc`
         : await sql`${sql.unsafe(orderListSelect)} where o.tg_user_id = ${user.id} order by o.created_at desc`;

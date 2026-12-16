@@ -158,6 +158,26 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .status-completed { --status-color: #21804a; }
 .status-cancelled { --status-color: #b02e32; }
 .status-unknown { --status-color: var(--hint); }
+.admin-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; }
+.admin-chips button { flex: none; border: 1px solid color-mix(in srgb, var(--hint) 35%, transparent); border-radius: 999px; padding: 8px 12px; background: var(--card); color: var(--text); font: inherit; }
+.admin-chips button.selected { background: var(--accent); color: var(--tg-theme-button-text-color, #fff); }
+.admin-order-list, .admin-entity-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.admin-order, .admin-create, .admin-entity-list > li { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--card); }
+.admin-order p { margin: 0; overflow-wrap: anywhere; }
+.admin-order header { display: flex; justify-content: space-between; gap: 12px; }
+.admin-order time { color: var(--hint); font-size: .8rem; text-align: right; }
+.admin-order a { color: var(--accent); }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.notify-error { color: #c53030; }
+.admin-entity-list > li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.admin-entity-list input:not([type="checkbox"]), .admin-entity-list select, .admin-entity-list textarea, .admin-create input:not([type="checkbox"]), .admin-create select, .admin-create textarea { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--hint) 40%, transparent); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; }
+.admin-entity-list label { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: .85rem; }
+.admin-entity-list label input { max-width: 80px; }
+.admin-item-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+.admin-item-editor textarea { grid-column: 1 / -1; }
+.admin-create { margin: 12px 0 24px; }
+.admin-create h3 { margin: 0; }
+.admin-create label { display: flex; align-items: center; gap: 8px; }
 
 .orders-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .order-list-card {
