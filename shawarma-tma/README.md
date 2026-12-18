@@ -5,7 +5,7 @@
 ## Ссылки
 
 - Production-домен: `https://shawarma-tma-eta.vercel.app`.
-- Production Mini App: `https://t.me/<имя_бота>/<short_name_приложения>` — заполнить после настройки BotFather.
+- Production Mini App: `https://t.me/mishanya_shawarma_bot/app`.
 - Репозиторий: `<ссылка_на_репозиторий>`.
 
 ## Стек
@@ -102,4 +102,3 @@ npm run lint
 - Проведите проверки подписи `initData`, отключённого mock-auth, прав клиента и SPA-маршрутизации по методичке. Не вставляйте `initData` или токен в README, коммиты или сообщения.
 - Удалите тестовые заказы только для мок-ID `111111` и `999999`, если они есть.
 - В BotFather проверьте, что production Menu Button и Mini App URL указывают на короткий production-домен, а не на Preview или туннель.
-- Заполните ссылки в начале README и отправьте проверяющему production-ссылку, репозиторий и Telegram ID оператора.
